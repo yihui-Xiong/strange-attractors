@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strange Attractors</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
+  <rect width='100' height='100' fill='black'/>
+  <circle cx='50' cy='50' r='28' fill='white'/>
+  <circle cx='58' cy='42' r='6' fill='black'/>
+</svg>">
+    <style>
+        /* --- GLOBAL RESET --- */
+        body { 
+            margin: 0; overflow: hidden; background-color: #000; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+            color: rgba(255,255,255,0.9);
+        }
+
+        /* --- MINIMAL SIDEBAR --- */
+        #ui-panel {
+            position: absolute; 
+            top: 24px; left: 24px; 
+            width: 240px;
+            /* Frosted Glass Effect */
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-radius: 16px;
+            padding: 24px;
+            color: #fff;
+            z-index: 100;
+            max-height: 90vh;
+            overflow-y: auto;
+            /* Hide Scrollbar */
+            scrollbar-width: none;
+        }
+        #ui-panel::-webkit-scrollbar { display: none; }
+
+        /* Typography */
+        h2 { 
+            font-size: 12px; letter-spacing: 3px; font-weight: 700; 
+            text-transform: uppercase; color: rgba(255,255,255,0.7); 
+            margin: 0 0 24px 0; 
+        }
+
+        .formula-box {
+            margin-top: 18px;
+            padding: 14px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 11px;
+            line-height: 1.5;
+            color: rgba(255,255,255,0.9);
+            white-space: pre-line;
+        }
+        .formula-title {
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 6px;
+        }
+
+        /* --- BUTTONS --- */
+        .btn-grid { 
+            display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 24px; 
+        }
+        
+        button.shape-btn { 
+            background: rgba(255, 255, 255, 0.08); 
+            border: none; 
+            color: rgba(255,255,255,0.85); 
+            padding: 10px 0; 
+            border-radius: 6px; 
+            font-size: 11px; 
+            font-weight: 600; 
+            letter-spacing: 0.6px;
+            cursor: pointer; 
+            transition: all 0.3s ease; 
+        }
+        button.shape-btn:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
+        button.shape-btn.active { background: #fff; color: #000; font-weight: 700; }
+
+        /* Webcam Toggle */
+        #webcam-btn {
+            width: 100%; background: transparent; 
+            border: 1px solid rgba(255,255,255,0.15);
+            color: rgba(255,255,255,0.7); 
+            padding: 10px; border-radius: 8px; 
+            font-size: 11px; font-weight: 500; 
+            cursor: pointer; margin-bottom: 30px; 
+            transition: all 0.3s;
+        }
+        #webcam-btn:hover { border-color: #fff; color: #fff; }
+        #webcam-btn.active { background: #00ffcc; border-color: #00ffcc; color: #000; font-weight: 700; }
+
+        /* --- SLIDERS --- */
+        .control-group { margin-bottom: 24px; }
+        
+        .label-row { 
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; 
+        }
+        label { 
+            font-size: 11px; 
+            color: rgba(255,255,255,0.75); 
+            font-weight: 700; 
+            text-transform: uppercase; 
+            letter-spacing: 1.2px;
+        }
+        .val { 
+            font-family: monospace; 
+            font-size: 11px; 
+            color: rgba(255,255,255,0.95); 
+        }
+
+        input[type=range] { 
+            -webkit-appearance: none; width: 100%; background: transparent; cursor: pointer; 
+        }
+        /* Track */
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 2px; 
+            background: rgba(255,255,255,0.1); 
+            border-radius: 2px;
+        }
+        /* Thumb */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 12px; width: 12px;
+            border-radius: 50%; background: #fff; 
+            margin-top: -5px; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            transition: transform 0.1s;
+        }
+        input[type=range]:active::-webkit-slider-thumb { transform: scale(1.3); }
+
+        /* --- COLOR PICKER --- */
+        #color-wrap {
+            width: 100%; height: 24px; border-radius: 4px; overflow: hidden; position: relative;
+        }
+        input[type="color"] {
+            position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            border: none; cursor: pointer;
+        }
+
+        /* --- FOOTER --- */
+        #reset-btn {
+            background: none; border: none; width: 100%; 
+            color: rgba(255,255,255,0.2); font-size: 10px; 
+            cursor: pointer; margin-top: 10px; letter-spacing: 1px;
+            transition: color 0.3s;
+        }
+        #reset-btn:hover { color: #ff5555; }
+
+        /* --- HINTS & VIDEO --- */
+        #nav-hint { 
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); 
+            color: rgba(255,255,255,0.35); 
+            font-size: 11px; 
+            letter-spacing: 2px; 
+            pointer-events: none; 
+        }
+
+        #webcam-container {
+            position: absolute; bottom: 24px; right: 24px; 
+            width: 120px; height: 90px; 
+            border-radius: 8px; overflow: hidden; display: none; 
+            transform: scaleX(-1); background: #000; border: 1px solid rgba(255,255,255,0.1);
+        }
+    </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+
+    <div id="ui-panel">
+        <h2>Configuration</h2>
+        <button id="webcam-btn">ENABLE GESTURES</button>
+
+        <div class="formula-box" id="formula-box">
+            <div class="formula-title">Equations</div>
+            <div id="formula-text">
+                dx/dt = σ(y − x)
+                dy/dt = x(ρ − z) − y
+                dz/dt = xy − βz
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="label-row"><label>Algorithm</label></div>
+            <div class="btn-grid">
+                <button class="shape-btn active" data-shape="lorenz">LORENZ</button>
+                <button class="shape-btn" data-shape="aizawa">AIZAWA</button>
+                <button class="shape-btn" data-shape="dadras">DADRAS</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="label-row"><label>Density</label> <span class="val" id="val-count">40k</span></div>
+            <input type="range" id="countInfo" min="10000" max="200000" step="10000" value="40000">
+        </div>
+
+        <div class="control-group">
+            <div class="label-row"><label>Exposure</label> <span class="val" id="val-bright">0.8</span></div>
+            <input type="range" id="brightInfo" min="0.1" max="1.0" step="0.05" value="0.8">
+        </div>
+
+        <div class="control-group">
+            <div class="label-row"><label>Size</label> <span class="val" id="val-size">0.15</span></div>
+            <input type="range" id="sizeInfo" min="0.01" max="0.5" step="0.01" value="0.15">
+        </div>
+
+        <div class="control-group">
+            <div class="label-row"><label>Flow Rate</label> <span class="val" id="val-speed">0.2</span></div>
+            <input type="range" id="speedInfo" min="0.0" max="3.0" step="0.1" value="0.2">
+        </div>
+
+
+        <div class="control-group">
+            <div class="label-row"><label>Tint</label></div>
+            <div id="color-wrap">
+                <input type="color" id="colorPicker" value="#00ffff">
+            </div>
+        </div>
+
+        <button id="reset-btn">RESET VIEW</button>
+    </div>
+
+    <div id="nav-hint">DRAG TO ROTATE  /  SCROLL TO ZOOM</div>
+
+    <div id="webcam-container">
+        <canvas id="webcam-canvas" width="320" height="240"></canvas>
+    </div>
+    <video class="input_video" style="display:none"></video>
+
+    <script>
+        // --- CONFIG ---
+        const FORMULAS = {
+            lorenz: 
+`dx/dt = σ (y − x)
+dy/dt = x (ρ − z) − y
+dz/dt = x y − β z`,
+
+            aizawa:
+`dx/dt = (z − b) x − d y
+dy/dt = d x + (z − b) y
+dz/dt = c + a z − z³/3 − (x² + y²)(1 + e z) + f z x³`,
+
+            dadras:
+`dx/dt = y − p x + q y z
+dy/dt = r y − x z + z
+dz/dt = s x y − t z`
+        };
+
+        let PARTICLE_COUNT = 40000;
+        const PATH_RESOLUTION = 150000;
+        const TARGET_SIZE = 40; 
+
+        const params = { 
+            size: 0.25, 
+            flowSpeed: 0.2, 
+            opacity: 0.8 
+        };
+        const baseColor = new THREE.Color(0x00ffff);
+        let currentShapeName = 'lorenz';
+
+        // --- SCENE ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.02);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 40;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // --- NAVIGATION GROUP ---
+        const sceneGroup = new THREE.Group();
+        scene.add(sceneGroup);
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+
+        // --- TEXTURE ---
+        function createSharpTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32; canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            ctx.beginPath();
+            ctx.arc(16, 16, 6, 0, Math.PI*2);
+            ctx.fillStyle = "rgba(255, 255, 255, 1)";
+            ctx.fill();
+            const g = ctx.createRadialGradient(16, 16, 6, 16, 16, 16);
+            g.addColorStop(0, 'rgba(255,255,255,0.6)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0,0,32,32);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // --- MATH ---
+        function getDelta(type, x, y, z) {
+            let dx=0, dy=0, dz=0, dt=0.01;
+            if(type==='lorenz'){ const s=10, r=28, b=8/3; dx=s*(y-x); dy=x*(r-z)-y; dz=x*y-b*z; dt=0.006; }
+            else if(type==='aizawa'){ const a=0.95,b=0.7,c=0.6,d=3.5,e=0.25,f=0.1; dx=(z-b)*x-d*y; dy=d*x+(z-b)*y; dz=c+a*z-(z**3/3)-(x**2+y**2)*(1+e*z)+f*z*x**3; dt=0.01; }
+            else if(type==='dadras'){ const p=3,q=2.7,r=1.7,s=2,t=9; dx=y-p*x+q*y*z; dy=r*y-x*z+z; dz=s*x*y-t*z; dt=0.004; }
+            return {dx, dy, dz, dt};
+        }
+
+        function generateAttractorPath(type) {
+            const rawPoints = []; 
+            let x=0.1, y=0.1, z=0.1;
+            for(let i=0; i<500; i++) { const d = getDelta(type, x, y, z); x+=d.dx*d.dt; y+=d.dy*d.dt; z+=d.dz*d.dt; }
+            for(let i=0; i<PATH_RESOLUTION; i++) { const d = getDelta(type, x, y, z); x+=d.dx*d.dt; y+=d.dy*d.dt; z+=d.dz*d.dt; rawPoints.push(x, y, z); }
+            let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity, minZ=Infinity, maxZ=-Infinity;
+            for(let i=0; i<rawPoints.length; i+=3) {
+                const rx=rawPoints[i], ry=rawPoints[i+1], rz=rawPoints[i+2];
+                if(rx<minX)minX=rx; if(rx>maxX)maxX=rx;
+                if(ry<minY)minY=ry; if(ry>maxY)maxY=ry;
+                if(rz<minZ)minZ=rz; if(rz>maxZ)maxZ=rz;
+            }
+            const cx=(minX+maxX)/2, cy=(minY+maxY)/2, cz=(minZ+maxZ)/2;
+            const maxDim = Math.max(maxX-minX, maxY-minY, maxZ-minZ);
+            const scale = (TARGET_SIZE / maxDim);
+            const finalPath = new Float32Array(PATH_RESOLUTION * 3);
+            for(let i=0; i<PATH_RESOLUTION; i++) {
+                finalPath[i*3]=(rawPoints[i*3]-cx)*scale;
+                finalPath[i*3+1]=(rawPoints[i*3+1]-cy)*scale;
+                finalPath[i*3+2]=(rawPoints[i*3+2]-cz)*scale;
+            }
+            return finalPath;
+        }
+
+        // --- SYSTEM ---
+        let particleSystem;
+        let currentPathData;
+        let particleIndices; 
+        let velocities; 
+
+        function initParticles() {
+            if(particleSystem) {
+                sceneGroup.remove(particleSystem);
+                particleSystem.geometry.dispose();
+                particleSystem.material.dispose();
+            }
+
+            particleIndices = new Float32Array(PARTICLE_COUNT);
+            velocities = new Float32Array(PARTICLE_COUNT * 3);
+            currentPathData = generateAttractorPath(currentShapeName);
+            
+            const positions = [];
+            const colors = [];
+
+            for(let i=0; i<PARTICLE_COUNT; i++){
+                const idx = Math.floor(Math.random() * PATH_RESOLUTION);
+                particleIndices[i] = idx;
+                positions.push(currentPathData[idx*3], currentPathData[idx*3+1], currentPathData[idx*3+2]);
+                colors.push(0,1,1);
+                velocities[i*3]=0; velocities[i*3+1]=0; velocities[i*3+2]=0;
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+            const material = new THREE.PointsMaterial({
+                size: params.size,
+                vertexColors: true,
+                map: createSharpTexture(),
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: params.opacity
+            });
+
+            particleSystem = new THREE.Points(geometry, material);
+            sceneGroup.add(particleSystem);
+            updateColor(baseColor.getHexString());
+        }
+
+        function changeShape(type) {
+            currentShapeName = type;
+            currentPathData = generateAttractorPath(type);
+            document.getElementById('formula-text').innerText = FORMULAS[type];
+
+            // Default size adjustment per attractor
+            if (type === 'dadras') {
+                params.size = 0.08;
+                camera.position.z = 28;   // closer default view for Dadras
+            } else {
+                params.size = 0.15;
+                camera.position.z = 40;   // standard view for others
+            }
+
+            // Keep camera centered
+            camera.lookAt(0, 0, 0);
+
+            // Update slider + material to reflect size change
+            document.getElementById('sizeInfo').value = params.size;
+            document.getElementById('val-size').innerText = params.size.toFixed(2);
+
+            if (particleSystem) {
+                particleSystem.material.size = params.size;
+            }
+        }
+
+        function updateColor(hex) {
+            baseColor.set(hex);
+            const colors = particleSystem.geometry.attributes.color.array;
+            const hsl = {}; baseColor.getHSL(hsl);
+            for(let i=0; i<PARTICLE_COUNT; i++){
+                const h = (hsl.h + (i/PARTICLE_COUNT)*0.1) % 1;
+                const c = new THREE.Color().setHSL(h, hsl.s, 0.6 + Math.random()*0.4);
+                colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
+            }
+            particleSystem.geometry.attributes.color.needsUpdate = true;
+        }
+
+        // --- LISTENERS ---
+        document.querySelectorAll('.shape-btn').forEach(btn => btn.addEventListener('click', e => {
+            document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+            e.target.classList.add('active');
+            changeShape(e.target.dataset.shape);
+        }));
+
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            sceneGroup.rotation.set(0,0,0);
+            camera.position.set(0,0,40);
+            camera.lookAt(0,0,0);
+        });
+
+        document.getElementById('countInfo').addEventListener('change', e => {
+            PARTICLE_COUNT = parseInt(e.target.value);
+            document.getElementById('val-count').innerText = (PARTICLE_COUNT/1000) + 'k';
+            initParticles(); 
+        });
+
+        const bindSlider = (id, param, dispId) => {
+            document.getElementById(id).addEventListener('input', e => {
+                params[param] = parseFloat(e.target.value);
+                if(dispId) document.getElementById(dispId).innerText = params[param];
+                if(particleSystem && param==='size') particleSystem.material.size = params[param];
+                if(particleSystem && param==='opacity') particleSystem.material.opacity = params[param];
+            });
+        };
+        bindSlider('sizeInfo', 'size', 'val-size');
+        bindSlider('brightInfo', 'opacity', 'val-bright');
+        bindSlider('speedInfo', 'flowSpeed', 'val-speed');
+
+        document.getElementById('colorPicker').addEventListener('input', e => updateColor(e.target.value));
+
+        // Nav
+        document.addEventListener('mousedown', (e) => { if(!e.target.closest('#ui-panel')) { isDragging = true; previousMousePosition={x:e.clientX, y:e.clientY}; } });
+        document.addEventListener('mouseup', () => isDragging=false );
+        document.addEventListener('mousemove', (e) => {
+            if(isDragging && !isWebcamActive) {
+                const dx = e.clientX - previousMousePosition.x;
+                const dy = e.clientY - previousMousePosition.y;
+                sceneGroup.rotation.y += dx * 0.005;
+                sceneGroup.rotation.x += dy * 0.005;
+                previousMousePosition = { x:e.clientX, y:e.clientY };
+            }
+        });
+        document.addEventListener('wheel', (e) => {
+            camera.position.z += e.deltaY * 0.05;
+            camera.position.z = Math.max(10, Math.min(camera.position.z, 200));
+        });
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth/window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Webcam
+        let isWebcamActive = false;
+        const webcamBtn = document.getElementById('webcam-btn');
+        let cameraUtils, hands;
+        const videoElem = document.querySelector('.input_video');
+        const canvasCtx = document.getElementById('webcam-canvas').getContext('2d');
+
+        webcamBtn.addEventListener('click', () => {
+            if(!isWebcamActive){
+                isWebcamActive = true;
+                webcamBtn.innerText = "INITIALIZING...";
+                webcamBtn.classList.add('active');
+                document.getElementById('webcam-container').style.display='block';
+                hands = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+                hands.setOptions({maxNumHands:1, minDetectionConfidence:0.5});
+                hands.onResults(res => {
+                    canvasCtx.clearRect(0,0,320,240);
+                    canvasCtx.drawImage(res.image,0,0,320,240);
+                    if(res.multiHandLandmarks.length>0){
+                        const lm = res.multiHandLandmarks[0];
+                        const x = (1-lm[9].x) * 2 - 1; 
+                        const y = -(lm[9].y * 2) + 1;
+                        sceneGroup.rotation.y = x * 3; 
+                        sceneGroup.rotation.x = y * 3;
+                    }
+                });
+                cameraUtils = new Camera(videoElem, {onFrame: async ()=>{await hands.send({image:videoElem})}, width:320, height:240});
+                cameraUtils.start().then(()=>{ webcamBtn.innerText="STOP GESTURES";});
+            } else { location.reload(); }
+        });
+
+        // --- ANIMATION ---
+        initParticles();
+        function animate() {
+            requestAnimationFrame(animate);
+            if(!isDragging && !isWebcamActive) sceneGroup.rotation.y += 0.001; 
+
+            const pos = particleSystem.geometry.attributes.position.array;
+            const spring = 0.02; 
+            const friction = 0.92;
+
+            for(let i=0; i<PARTICLE_COUNT; i++){
+                const i3 = i*3;
+                particleIndices[i] += params.flowSpeed;
+                if(particleIndices[i] >= PATH_RESOLUTION - 1) particleIndices[i] = 0;
+                const idx = Math.floor(particleIndices[i]);
+                const tx=currentPathData[idx*3], ty=currentPathData[idx*3+1], tz=currentPathData[idx*3+2];
+                let px=pos[i3], py=pos[i3+1], pz=pos[i3+2];
+                let vx=velocities[i3], vy=velocities[i3+1], vz=velocities[i3+2];
+
+                vx+=(tx-px)*spring; vy+=(ty-py)*spring; vz+=(tz-pz)*spring;
+                vx*=friction; vy*=friction; vz*=friction;
+                px+=vx; py+=vy; pz+=vz;
+
+                pos[i3]=px; pos[i3+1]=py; pos[i3+2]=pz;
+                velocities[i3]=vx; velocities[i3+1]=vy; velocities[i3+2]=vz;
+            }
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+</html>
