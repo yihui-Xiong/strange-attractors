@@ -47,7 +47,8 @@ input[type=color]{position:absolute;top:-50%;left:-50%;width:200%;height:200%;bo
 #warn{color:#ff8a7a;font-size:11px;min-height:0;margin:-12px 0 14px}
 #show{position:fixed;top:calc(20px + env(safe-area-inset-top,0px));left:max(20px,env(safe-area-inset-left,0px));z-index:11}
 #nav-hint{position:fixed;bottom:calc(26px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);color:rgba(255,255,255,.35);font-size:11px;letter-spacing:2px;pointer-events:none;white-space:nowrap}
-button:focus-visible,input:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+button:focus-visible,input:focus-visible,#gl:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+#gl:focus-visible{outline-offset:-2px}
 body.light{--bg:#fff;color:rgba(0,0,0,.85)}
 body.light #ui-panel{background:rgba(255,255,255,.6);box-shadow:0 0 0 1px rgba(0,0,0,.08)}
 body.light h2,body.light .formula-title{color:rgba(0,0,0,.6)}
@@ -85,7 +86,7 @@ body.light #gesture-help,body.light #gesture-status{color:rgba(0,0,0,.6)}
 </style>
 </head>
 <body>
-<canvas id="gl" aria-label="Particle strange attractor. Drag to rotate, scroll to zoom."></canvas>
+<canvas id="gl" tabindex="0" aria-label="Particle strange attractor. Drag to rotate, scroll to zoom. Space pauses or resumes; S saves a PNG."></canvas>
 <button class="ghost" id="show" aria-controls="ui-panel" aria-expanded="false" hidden>Show panel</button>
 <div id="ui-panel">
   <h2>Configuration <button class="mini" id="hide" aria-controls="ui-panel" title="Hide panel (H)">Hide · H</button></h2>
@@ -105,11 +106,11 @@ body.light #gesture-help,body.light #gesture-status{color:rgba(0,0,0,.6)}
   <div class="control-group"><div class="label-row"><label for="sizeInfo">Size</label><span class="val" id="val-size">0.15</span></div><input type="range" id="sizeInfo" min="0.01" max="0.5" step="0.01" value="0.15"></div>
   <div class="control-group"><div class="label-row"><label for="speedInfo">Flow rate</label><span class="val" id="val-speed">0.2</span></div><input type="range" id="speedInfo" min="0" max="3" step="0.1" value="0.2"></div>
   <div class="control-group"><div class="label-row"><label for="colorPicker">Tint</label></div><div id="color-wrap"><input type="color" id="colorPicker" value="#00ffff"></div></div>
-  <div class="row-btns"><button class="ghost" id="theme" style="grid-column:1/-1">White background · T</button><button class="ghost" id="pause-btn" aria-pressed="false" title="Pause particle flow and auto-rotation. You can still adjust the view.">Pause</button><button class="ghost" id="screenshot-btn" title="Download the artwork as a PNG, without controls or camera video.">Screenshot</button><button class="ghost" id="spin" aria-pressed="true">Auto-rotate</button><button class="ghost" id="reset-btn">Reset view</button></div>
+  <div class="row-btns"><button class="ghost" id="theme" style="grid-column:1/-1">White background · T</button><button class="ghost" id="pause-btn" aria-pressed="false" aria-keyshortcuts="Space" title="Pause or resume with Space. You can still adjust the view.">Pause · Space</button><button class="ghost" id="screenshot-btn" aria-keyshortcuts="S" title="Save a PNG with S. Controls and camera video are excluded.">Screenshot · S</button><button class="ghost" id="spin" aria-pressed="true">Auto-rotate</button><button class="ghost" id="reset-btn">Reset view</button></div>
   <p id="capture-status" role="status"></p>
 </div>
 <video id="gesture-video" autoplay muted playsinline hidden aria-hidden="true"></video>
-<div id="nav-hint">DRAG TO ROTATE  /  SCROLL TO ZOOM  /  H HIDES PANEL</div>
+<div id="nav-hint">DRAG: ROTATE  /  SCROLL: ZOOM  /  SPACE: PAUSE  /  S: PNG  /  H: PANEL  /  T: THEME</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -236,12 +237,15 @@ $("colorPicker").addEventListener("input",e=>{baseColor.set(e.target.value);docu
 let spin=!matchMedia("(prefers-reduced-motion: reduce)").matches;$("spin").setAttribute("aria-pressed",spin);
 $("spin").onclick=()=>{spin=!spin;$("spin").setAttribute("aria-pressed",spin)};
 let paused=false;
-function togglePause(){paused=!paused;$("pause-btn").textContent=paused?'Resume':'Pause';$("pause-btn").setAttribute('aria-pressed',paused)}
+function togglePause(){paused=!paused;$("pause-btn").textContent=paused?'Resume · Space':'Pause · Space';$("pause-btn").setAttribute('aria-pressed',paused)}
 $("pause-btn").onclick=togglePause;
 addEventListener('keydown',event=>{
- if(event.code==='Space'&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.closest('input,button,textarea,select,a,[contenteditable="true"]')){
-  event.preventDefault();togglePause();
- }
+ if(event.defaultPrevented||event.repeat||event.isComposing||event.ctrlKey||event.metaKey||event.altKey||event.target.isContentEditable||event.target.closest('input,button,textarea,select,a,[contenteditable]:not([contenteditable="false"])'))return;
+ const key=event.key?.toLowerCase();
+ if(event.code==='Space'||key===' '){event.preventDefault();togglePause()}
+ else if(key==='s'){event.preventDefault();saveScreenshot()}
+ else if(key==='h'){event.preventDefault();setPanel($("ui-panel").hidden)}
+ else if(key==='t'){event.preventDefault();light=!light;applyTheme()}
 });
 function saveScreenshot(){
  const button=$("screenshot-btn"),status=$("capture-status");if(button.disabled)return;
@@ -270,12 +274,11 @@ function applyTheme(){document.body.classList.toggle("light",light);renderer.set
 $("theme").onclick=()=>{light=!light;applyTheme()};
 const setPanel=show=>{$("ui-panel").hidden=!show;$("show").hidden=show;$("show").setAttribute("aria-expanded",show)};
 $("hide").onclick=()=>setPanel(false);$("show").onclick=()=>setPanel(true);
-addEventListener("keydown",e=>{if(e.key==="h"||e.key==="H"){if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;setPanel($("ui-panel").hidden)}
- if((e.key==="t"||e.key==="T")&&!(e.target.tagName==="INPUT"&&e.target.type!=="range")){light=!light;applyTheme()}});
+
 
 // navigation
 let drag=false,px=0,py=0;const cv=$("gl");
-cv.addEventListener("pointerdown",e=>{drag=true;px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing"});
+cv.addEventListener("pointerdown",e=>{cv.focus({preventScroll:true});drag=true;px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing"});
 const endDrag=()=>{drag=false;cv.style.cursor="grab"};
 cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",endDrag);cv.addEventListener("lostpointercapture",endDrag);
 cv.addEventListener("pointermove",e=>{if(!drag)return;group.rotation.y+=(e.clientX-px)*.005;group.rotation.x+=(e.clientY-py)*.005;px=e.clientX;py=e.clientY});
