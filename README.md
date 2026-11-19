@@ -9,6 +9,8 @@ An interactive Three.js / WebGL particle study of 21 chaotic systems, updated fr
 - Change density (10,000–200,000 particles), exposure, particle size, flow rate and tint.
 - Drag to rotate, scroll to zoom, and use **Reset view** to recenter.
 - Toggle dark/light backgrounds with **T**, and hide/show the panel with **H**.
+- **Pause / Resume** (or **Space** outside a control) freezes particle motion and auto-rotation. Drag, zoom and hand controls remain available to frame a still.
+- **Screenshot** downloads the current artwork as a PNG with the current background and camera angle. Controls and webcam video are excluded; the filename includes the attractor and timestamp.
 - Auto-rotation starts disabled when the system requests reduced motion.
 - Touch devices support dragging, with the configuration panel positioned below the visualization.
 - Enable optional MediaPipe hand gestures to rotate with one hand. A mirrored camera preview shows tracking; drag and scroll remain available.

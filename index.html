@@ -75,6 +75,9 @@ body.light #warn{color:#c0392b}
 #gesture-btn{width:100%}
 #gesture-btn:disabled{opacity:.6;cursor:wait}
 #gesture-help,#gesture-status{font-size:11px;line-height:1.5;color:rgba(255,255,255,.6);margin:8px 0 0}
+#capture-status{font-size:11px;line-height:1.5;color:inherit;margin:8px 0 0;overflow-wrap:anywhere}
+#capture-status:empty{display:none}
+#screenshot-btn:disabled{opacity:.6;cursor:wait}
 #gesture-preview{margin-top:10px;width:160px;max-width:100%;border-radius:8px;overflow:hidden;background:#000}
 #gesture-preview[hidden]{display:none!important}
 #gesture-canvas{display:block;width:100%;height:auto;transform:scaleX(-1)}
@@ -102,7 +105,8 @@ body.light #gesture-help,body.light #gesture-status{color:rgba(0,0,0,.6)}
   <div class="control-group"><div class="label-row"><label for="sizeInfo">Size</label><span class="val" id="val-size">0.15</span></div><input type="range" id="sizeInfo" min="0.01" max="0.5" step="0.01" value="0.15"></div>
   <div class="control-group"><div class="label-row"><label for="speedInfo">Flow rate</label><span class="val" id="val-speed">0.2</span></div><input type="range" id="speedInfo" min="0" max="3" step="0.1" value="0.2"></div>
   <div class="control-group"><div class="label-row"><label for="colorPicker">Tint</label></div><div id="color-wrap"><input type="color" id="colorPicker" value="#00ffff"></div></div>
-  <div class="row-btns"><button class="ghost" id="theme" style="grid-column:1/-1">White background · T</button><button class="ghost" id="spin" aria-pressed="true">Auto-rotate</button><button class="ghost" id="reset-btn">Reset view</button></div>
+  <div class="row-btns"><button class="ghost" id="theme" style="grid-column:1/-1">White background · T</button><button class="ghost" id="pause-btn" aria-pressed="false" title="Pause particle flow and auto-rotation. You can still adjust the view.">Pause</button><button class="ghost" id="screenshot-btn" title="Download the artwork as a PNG, without controls or camera video.">Screenshot</button><button class="ghost" id="spin" aria-pressed="true">Auto-rotate</button><button class="ghost" id="reset-btn">Reset view</button></div>
+  <p id="capture-status" role="status"></p>
 </div>
 <video id="gesture-video" autoplay muted playsinline hidden aria-hidden="true"></video>
 <div id="nav-hint">DRAG TO ROTATE  /  SCROLL TO ZOOM  /  H HIDES PANEL</div>
@@ -231,6 +235,34 @@ bind("speedInfo","flowSpeed","val-speed");
 $("colorPicker").addEventListener("input",e=>{baseColor.set(e.target.value);document.documentElement.style.setProperty("--tint",e.target.value);updateColor()});
 let spin=!matchMedia("(prefers-reduced-motion: reduce)").matches;$("spin").setAttribute("aria-pressed",spin);
 $("spin").onclick=()=>{spin=!spin;$("spin").setAttribute("aria-pressed",spin)};
+let paused=false;
+function togglePause(){paused=!paused;$("pause-btn").textContent=paused?'Resume':'Pause';$("pause-btn").setAttribute('aria-pressed',paused)}
+$("pause-btn").onclick=togglePause;
+addEventListener('keydown',event=>{
+ if(event.code==='Space'&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.closest('input,button,textarea,select,a,[contenteditable="true"]')){
+  event.preventDefault();togglePause();
+ }
+});
+function saveScreenshot(){
+ const button=$("screenshot-btn"),status=$("capture-status");if(button.disabled)return;
+ button.disabled=true;status.textContent='Preparing PNG…';
+ const finish=blob=>{
+  let url;
+  try{
+   if(!blob)throw new Error('No image was captured.');
+   url=URL.createObjectURL(blob);
+   const filename='strange-attractors-'+current+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';
+   const link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
+   status.textContent='PNG download started. Controls and camera video are not included.';
+  }catch(error){status.textContent='Screenshot could not be saved. Please try again.'}
+  finally{button.disabled=false;if(url)setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ };
+ try{
+  // Render immediately before capture so WebGL's cleared buffer is never saved.
+  renderer.render(scene,camera);$("gl").toBlob(finish,'image/png');
+ }catch(error){button.disabled=false;status.textContent='Screenshot could not be saved. Please try again.'}
+}
+$("screenshot-btn").onclick=saveScreenshot;
 $("reset-btn").onclick=()=>{group.rotation.set(0,0,0);camera.position.set(0,0,40);camera.lookAt(0,0,0)};
 function applyTheme(){document.body.classList.toggle("light",light);renderer.setClearColor(light?0xffffff:0x000000,1);scene.fog.color.set(light?0xffffff:0x000000);
  ps.material.blending=light?THREE.NormalBlending:THREE.AdditiveBlending;ps.material.needsUpdate=true;updateColor();
@@ -326,12 +358,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&(gestureAc
 // start
 let start="lorenz";try{const s=localStorage.getItem("attractor");if(s&&A[s])start=s}catch(e){}
 select(start);try{light=localStorage.getItem("attractorTheme")==="light"}catch(e){}initParticles();applyTheme();
-(function animate(){requestAnimationFrame(animate);if(spin&&!drag&&!gestureActive)group.rotation.y+=.001;
+(function animate(){requestAnimationFrame(animate);if(!paused){if(spin&&!drag&&!gestureActive)group.rotation.y+=.001;
  const pos=ps.geometry.attributes.position.array,spring=.02,friction=.92;
  for(let i=0;i<PARTICLE_COUNT;i++){const i3=i*3;indices[i]+=params.flowSpeed;if(indices[i]>=PATH_RESOLUTION-1)indices[i]=0;const j=Math.floor(indices[i])*3;
   vel[i3]=(vel[i3]+(path[j]-pos[i3])*spring)*friction;vel[i3+1]=(vel[i3+1]+(path[j+1]-pos[i3+1])*spring)*friction;vel[i3+2]=(vel[i3+2]+(path[j+2]-pos[i3+2])*spring)*friction;
   pos[i3]+=vel[i3];pos[i3+1]+=vel[i3+1];pos[i3+2]+=vel[i3+2]}
- ps.geometry.attributes.position.needsUpdate=true;renderer.render(scene,camera)})();
+ ps.geometry.attributes.position.needsUpdate=true;}renderer.render(scene,camera)})();
 </script>
 
 </body>
