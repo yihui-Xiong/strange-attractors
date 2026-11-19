@@ -79,6 +79,9 @@ body.light #warn{color:#c0392b}
 #capture-status{font-size:11px;line-height:1.5;color:inherit;margin:8px 0 0;overflow-wrap:anywhere}
 #capture-status:empty{display:none}
 #screenshot-btn:disabled{opacity:.6;cursor:wait}
+#export-background{width:100%;padding:9px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:#151515;color:#fff;font:inherit;font-size:12px}
+#export-help{font-size:11px;line-height:1.5;opacity:.65;margin:8px 0 0}
+body.light #export-background{background:#fff;color:#222;border-color:rgba(0,0,0,.2)}
 #gesture-preview{margin-top:10px;width:160px;max-width:100%;border-radius:8px;overflow:hidden;background:#000}
 #gesture-preview[hidden]{display:none!important}
 #gesture-canvas{display:block;width:100%;height:auto;transform:scaleX(-1)}
@@ -106,7 +109,12 @@ body.light #gesture-help,body.light #gesture-status{color:rgba(0,0,0,.6)}
   <div class="control-group"><div class="label-row"><label for="sizeInfo">Size</label><span class="val" id="val-size">0.15</span></div><input type="range" id="sizeInfo" min="0.01" max="0.5" step="0.01" value="0.15"></div>
   <div class="control-group"><div class="label-row"><label for="speedInfo">Flow rate</label><span class="val" id="val-speed">0.2</span></div><input type="range" id="speedInfo" min="0" max="3" step="0.1" value="0.2"></div>
   <div class="control-group"><div class="label-row"><label for="colorPicker">Tint</label></div><div id="color-wrap"><input type="color" id="colorPicker" value="#00ffff"></div></div>
-  <div class="row-btns"><button class="ghost" id="theme" style="grid-column:1/-1">White background · T</button><button class="ghost" id="pause-btn" aria-pressed="false" aria-keyshortcuts="Space" title="Pause or resume with Space. You can still adjust the view.">Pause · Space</button><button class="ghost" id="screenshot-btn" aria-keyshortcuts="S" title="Save a PNG with S. Controls and camera video are excluded.">Screenshot · S</button><button class="ghost" id="spin" aria-pressed="true">Auto-rotate</button><button class="ghost" id="reset-btn">Reset view</button></div>
+  <div class="control-group" id="screenshot-settings">
+    <div class="label-row"><label for="export-background">PNG background</label></div>
+    <select id="export-background" aria-describedby="export-help"><option value="current">Current background</option><option value="transparent">Transparent</option></select>
+    <p id="export-help">Applies to the downloaded image only. The background on screen stays the same.</p>
+  </div>
+  <div class="row-btns"><button class="ghost" id="theme" style="grid-column:1/-1">White background · T</button><button class="ghost" id="pause-btn" aria-pressed="false" aria-keyshortcuts="Space" title="Pause or resume with Space. You can still adjust the view.">Pause · Space</button><button class="ghost" id="screenshot-btn" aria-keyshortcuts="S" title="Save a PNG with S using the selected PNG background. Controls and camera video are excluded.">Screenshot · S</button><button class="ghost" id="spin" aria-pressed="true">Auto-rotate</button><button class="ghost" id="reset-btn">Reset view</button></div>
   <p id="capture-status" role="status"></p>
 </div>
 <video id="gesture-video" autoplay muted playsinline hidden aria-hidden="true"></video>
@@ -167,7 +175,7 @@ const params={size:.15,flowSpeed:.2,opacity:.8};
 const baseColor=new THREE.Color(0x00ffff);
 let light=false;
 
-const renderer=new THREE.WebGLRenderer({canvas:$("gl"),antialias:false,powerPreference:"high-performance"});
+const renderer=new THREE.WebGLRenderer({canvas:$("gl"),alpha:true,antialias:false,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0,.02);
 const camera=new THREE.PerspectiveCamera(75,1,.1,1000);camera.position.z=40;
@@ -247,23 +255,40 @@ addEventListener('keydown',event=>{
  else if(key==='h'){event.preventDefault();setPanel($("ui-panel").hidden)}
  else if(key==='t'){event.preventDefault();light=!light;applyTheme()}
 });
+try{$("export-background").value=localStorage.getItem('attractorPNGBackground')==='transparent'?'transparent':'current'}catch(error){$("export-background").value='current'}
+$("export-background").addEventListener('change',()=>{try{localStorage.setItem('attractorPNGBackground',$("export-background").value)}catch(error){}});
+function renderScreenshot(transparent,finish){
+ if(!transparent){renderer.render(scene,camera);$("gl").toBlob(finish,'image/png');return}
+ const material=ps.material,state={alpha:renderer.getClearAlpha(),background:scene.background,fog:scene.fog,blending:material.blending};
+ try{
+  renderer.setClearAlpha(0);scene.background=null;scene.fog=null;
+  // Standard alpha compositing keeps particle edges clean on other backgrounds.
+  material.blending=THREE.NormalBlending;material.needsUpdate=true;
+  renderer.render(scene,camera);$("gl").toBlob(finish,'image/png');
+ }finally{
+  renderer.setClearAlpha(state.alpha);scene.background=state.background;scene.fog=state.fog;
+  material.blending=state.blending;material.needsUpdate=true;
+  renderer.render(scene,camera);
+ }
+}
 function saveScreenshot(){
  const button=$("screenshot-btn"),status=$("capture-status");if(button.disabled)return;
+ const transparent=$("export-background").value==='transparent';
  button.disabled=true;status.textContent='Preparing PNG…';
  const finish=blob=>{
   let url;
   try{
    if(!blob)throw new Error('No image was captured.');
    url=URL.createObjectURL(blob);
-   const filename='strange-attractors-'+current+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';
+   const filename='strange-attractors-'+current+(transparent?'-transparent':'')+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';
    const link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
-   status.textContent='PNG download started. Controls and camera video are not included.';
+   status.textContent=(transparent?'Transparent PNG':'PNG')+' download started. Controls and camera video are not included.';
   }catch(error){status.textContent='Screenshot could not be saved. Please try again.'}
   finally{button.disabled=false;if(url)setTimeout(()=>URL.revokeObjectURL(url),1000)}
  };
  try{
   // Render immediately before capture so WebGL's cleared buffer is never saved.
-  renderer.render(scene,camera);$("gl").toBlob(finish,'image/png');
+  renderScreenshot(transparent,finish);
  }catch(error){button.disabled=false;status.textContent='Screenshot could not be saved. Please try again.'}
 }
 $("screenshot-btn").onclick=saveScreenshot;
