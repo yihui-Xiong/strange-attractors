@@ -1,543 +1,338 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Strange Attractors</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,
-<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
-  <rect width='100' height='100' fill='black'/>
-  <circle cx='50' cy='50' r='28' fill='white'/>
-  <circle cx='58' cy='42' r='6' fill='black'/>
-</svg>">
-    <style>
-        /* --- GLOBAL RESET --- */
-        body { 
-            margin: 0; overflow: hidden; background-color: #000; 
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            user-select: none;
-            color: rgba(255,255,255,0.9);
-        }
-
-        /* --- MINIMAL SIDEBAR --- */
-        #ui-panel {
-            position: absolute; 
-            top: 24px; left: 24px; 
-            width: 240px;
-            /* Frosted Glass Effect */
-            background: rgba(255, 255, 255, 0.03);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border-radius: 16px;
-            padding: 24px;
-            color: #fff;
-            z-index: 100;
-            max-height: 90vh;
-            overflow-y: auto;
-            /* Hide Scrollbar */
-            scrollbar-width: none;
-        }
-        #ui-panel::-webkit-scrollbar { display: none; }
-
-        /* Typography */
-        h2 { 
-            font-size: 12px; letter-spacing: 3px; font-weight: 700; 
-            text-transform: uppercase; color: rgba(255,255,255,0.7); 
-            margin: 0 0 24px 0; 
-        }
-
-        .formula-box {
-            margin-top: 18px;
-            padding: 14px;
-            background: rgba(255,255,255,0.05);
-            border-radius: 10px;
-            font-family: monospace;
-            font-size: 11px;
-            line-height: 1.5;
-            color: rgba(255,255,255,0.9);
-            white-space: pre-line;
-        }
-        .formula-title {
-            font-size: 10px;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-            color: rgba(255,255,255,0.6);
-            margin-bottom: 6px;
-        }
-
-        /* --- BUTTONS --- */
-        .btn-grid { 
-            display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 24px; 
-        }
-        
-        button.shape-btn { 
-            background: rgba(255, 255, 255, 0.08); 
-            border: none; 
-            color: rgba(255,255,255,0.85); 
-            padding: 10px 0; 
-            border-radius: 6px; 
-            font-size: 11px; 
-            font-weight: 600; 
-            letter-spacing: 0.6px;
-            cursor: pointer; 
-            transition: all 0.3s ease; 
-        }
-        button.shape-btn:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
-        button.shape-btn.active { background: #fff; color: #000; font-weight: 700; }
-
-        /* Webcam Toggle */
-        #webcam-btn {
-            width: 100%; background: transparent; 
-            border: 1px solid rgba(255,255,255,0.15);
-            color: rgba(255,255,255,0.7); 
-            padding: 10px; border-radius: 8px; 
-            font-size: 11px; font-weight: 500; 
-            cursor: pointer; margin-bottom: 30px; 
-            transition: all 0.3s;
-        }
-        #webcam-btn:hover { border-color: #fff; color: #fff; }
-        #webcam-btn.active { background: #00ffcc; border-color: #00ffcc; color: #000; font-weight: 700; }
-
-        /* --- SLIDERS --- */
-        .control-group { margin-bottom: 24px; }
-        
-        .label-row { 
-            display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; 
-        }
-        label { 
-            font-size: 11px; 
-            color: rgba(255,255,255,0.75); 
-            font-weight: 700; 
-            text-transform: uppercase; 
-            letter-spacing: 1.2px;
-        }
-        .val { 
-            font-family: monospace; 
-            font-size: 11px; 
-            color: rgba(255,255,255,0.95); 
-        }
-
-        input[type=range] { 
-            -webkit-appearance: none; width: 100%; background: transparent; cursor: pointer; 
-        }
-        /* Track */
-        input[type=range]::-webkit-slider-runnable-track {
-            width: 100%; height: 2px; 
-            background: rgba(255,255,255,0.1); 
-            border-radius: 2px;
-        }
-        /* Thumb */
-        input[type=range]::-webkit-slider-thumb {
-            -webkit-appearance: none; height: 12px; width: 12px;
-            border-radius: 50%; background: #fff; 
-            margin-top: -5px; 
-            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
-            transition: transform 0.1s;
-        }
-        input[type=range]:active::-webkit-slider-thumb { transform: scale(1.3); }
-
-        /* --- COLOR PICKER --- */
-        #color-wrap {
-            width: 100%; height: 24px; border-radius: 4px; overflow: hidden; position: relative;
-        }
-        input[type="color"] {
-            position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
-            border: none; cursor: pointer;
-        }
-
-        /* --- FOOTER --- */
-        #reset-btn {
-            background: none; border: none; width: 100%; 
-            color: rgba(255,255,255,0.2); font-size: 10px; 
-            cursor: pointer; margin-top: 10px; letter-spacing: 1px;
-            transition: color 0.3s;
-        }
-        #reset-btn:hover { color: #ff5555; }
-
-        /* --- HINTS & VIDEO --- */
-        #nav-hint { 
-            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); 
-            color: rgba(255,255,255,0.35); 
-            font-size: 11px; 
-            letter-spacing: 2px; 
-            pointer-events: none; 
-        }
-
-        #webcam-container {
-            position: absolute; bottom: 24px; right: 24px; 
-            width: 120px; height: 90px; 
-            border-radius: 8px; overflow: hidden; display: none; 
-            transform: scaleX(-1); background: #000; border: 1px solid rgba(255,255,255,0.1);
-        }
-    </style>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Strange Attractors</title>
+<meta name="description" content="Explore 21 chaotic attractors as flowing 3D particle systems. Adjust equations, density, flow and color, and switch between dark and light backgrounds.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20width%3D%27100%27%20height%3D%27100%27%20fill%3D%27black%27%2F%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2728%27%20fill%3D%27white%27%2F%3E%3Ccircle%20cx%3D%2758%27%20cy%3D%2742%27%20r%3D%276%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E">
+<style>
+/* Single dark look, after Yihui's Minimal Attractors: full-bleed particle field, one frosted panel. */
+:root{--bg:#000;--fg:rgba(255,255,255,.9);--muted:rgba(255,255,255,.55);--glass:rgba(255,255,255,.03);--chip:rgba(255,255,255,.08);--tint:#00ffff;color-scheme:dark}
+html,body{height:100%;background:var(--bg);color:var(--fg)}
+body{margin:0;overflow:hidden;user-select:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab;touch-action:none}
+#ui-panel{position:fixed;top:calc(20px + env(safe-area-inset-top,0px));left:max(20px,env(safe-area-inset-left,0px));width:280px;
+  background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:16px;padding:22px;z-index:10;
+  max-height:calc(100vh - 40px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;scrollbar-width:none;box-sizing:border-box}
+#ui-panel::-webkit-scrollbar{display:none}
+#ui-panel[hidden]{display:none!important}
+h2{font-size:12px;letter-spacing:3px;font-weight:700;text-transform:uppercase;color:rgba(255,255,255,.7);margin:0 0 18px;display:flex;justify-content:space-between;align-items:center}
+.formula-box{margin:0 0 22px;padding:14px;background:rgba(255,255,255,.05);border-radius:10px;font-family:monospace;font-size:11px;line-height:1.5;white-space:pre;overflow-x:auto}
+.formula-title{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:6px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;justify-content:space-between}
+.btn-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:22px}
+button.shape-btn{background:var(--chip);border:none;color:rgba(255,255,255,.85);padding:9px 2px;border-radius:6px;font-size:9.5px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.shape-btn:hover{background:rgba(255,255,255,.15);color:#fff}
+button.shape-btn.active{background:#fff;color:#000;font-weight:700}
+.control-group{margin-bottom:20px}
+.label-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+label,.lbl{font-size:11px;color:rgba(255,255,255,.75);font-weight:700;text-transform:uppercase;letter-spacing:1.2px}
+.val{font-family:monospace;font-size:11px;color:rgba(255,255,255,.95)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:rgba(255,255,255,.12);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;height:12px;width:12px;border-radius:50%;background:#fff;margin-top:-5px;box-shadow:0 2px 5px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-track{height:2px;background:rgba(255,255,255,.12)}
+input[type=range]::-moz-range-thumb{height:12px;width:12px;border:0;border-radius:50%;background:#fff}
+.params{border-left:1px solid rgba(255,255,255,.12);padding-left:12px;margin-bottom:22px}
+.params .control-group{margin-bottom:14px}
+.params label{text-transform:none;letter-spacing:.5px;font-family:monospace;font-size:12px}
+#color-wrap{width:100%;height:24px;border-radius:4px;overflow:hidden;position:relative}
+input[type=color]{position:absolute;top:-50%;left:-50%;width:200%;height:200%;border:none;cursor:pointer}
+.row-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ghost{background:none;border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.7);padding:9px;border-radius:8px;font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
+.ghost:hover{border-color:#fff;color:#fff}
+.ghost[aria-pressed="true"]{background:#fff;color:#000;border-color:#fff}
+.mini{background:none;border:0;color:rgba(255,255,255,.45);font-size:10px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;padding:0}
+.mini:hover{color:#fff}
+#warn{color:#ff8a7a;font-size:11px;min-height:0;margin:-12px 0 14px}
+#show{position:fixed;top:calc(20px + env(safe-area-inset-top,0px));left:max(20px,env(safe-area-inset-left,0px));z-index:11}
+#nav-hint{position:fixed;bottom:calc(26px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);color:rgba(255,255,255,.35);font-size:11px;letter-spacing:2px;pointer-events:none;white-space:nowrap}
+button:focus-visible,input:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+body.light{--bg:#fff;color:rgba(0,0,0,.85)}
+body.light #ui-panel{background:rgba(255,255,255,.6);box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+body.light h2,body.light .formula-title{color:rgba(0,0,0,.6)}
+body.light .formula-box{background:rgba(0,0,0,.05)}
+body.light button.shape-btn{background:rgba(0,0,0,.06);color:rgba(0,0,0,.8)}
+body.light button.shape-btn:hover{background:rgba(0,0,0,.12);color:#000}
+body.light button.shape-btn.active{background:#000;color:#fff}
+body.light label,body.light .lbl{color:rgba(0,0,0,.7)}
+body.light .val{color:rgba(0,0,0,.9)}
+body.light input[type=range]::-webkit-slider-runnable-track{background:rgba(0,0,0,.15)}
+body.light input[type=range]::-webkit-slider-thumb{background:#000;box-shadow:none}
+body.light input[type=range]::-moz-range-track{background:rgba(0,0,0,.15)}
+body.light input[type=range]::-moz-range-thumb{background:#000}
+body.light .params{border-left-color:rgba(0,0,0,.12)}
+body.light .ghost{border-color:rgba(0,0,0,.2);color:rgba(0,0,0,.7)}
+body.light .ghost:hover{border-color:#000;color:#000}
+body.light .ghost[aria-pressed="true"]{background:#000;color:#fff;border-color:#000}
+body.light .mini{color:rgba(0,0,0,.45)}
+body.light .mini:hover{color:#000}
+body.light #nav-hint{color:rgba(0,0,0,.35)}
+body.light #warn{color:#c0392b}
+@media (max-width:640px){#ui-panel{top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;max-height:46vh}
+ #nav-hint{display:none}}
+#gesture-controls{margin-bottom:22px}
+#gesture-btn{width:100%}
+#gesture-btn:disabled{opacity:.6;cursor:wait}
+#gesture-help,#gesture-status{font-size:11px;line-height:1.5;color:rgba(255,255,255,.6);margin:8px 0 0}
+#gesture-preview{margin-top:10px;width:160px;max-width:100%;border-radius:8px;overflow:hidden;background:#000}
+#gesture-preview[hidden]{display:none!important}
+#gesture-canvas{display:block;width:100%;height:auto;transform:scaleX(-1)}
+body.light #gesture-help,body.light #gesture-status{color:rgba(0,0,0,.6)}
+</style>
 </head>
 <body>
+<canvas id="gl" aria-label="Particle strange attractor. Drag to rotate, scroll to zoom."></canvas>
+<button class="ghost" id="show" aria-controls="ui-panel" aria-expanded="false" hidden>Show panel</button>
+<div id="ui-panel">
+  <h2>Configuration <button class="mini" id="hide" aria-controls="ui-panel" title="Hide panel (H)">Hide · H</button></h2>
+  <section id="gesture-controls" aria-label="Hand controls">
+    <button class="ghost" id="gesture-btn" aria-pressed="false" aria-describedby="gesture-help gesture-status">Enable hand gestures</button>
+    <p id="gesture-help">Move one hand to rotate. Camera video is processed in your browser, only while enabled.</p>
+    <p id="gesture-status" role="status"></p>
+    <div id="gesture-preview" hidden><canvas id="gesture-canvas" width="320" height="240" aria-label="Mirrored hand-tracking camera preview"></canvas></div>
+  </section>
+  <div class="formula-box"><div class="formula-title"><span id="algo-name">Lorenz</span><span>equations</span></div><div id="formula-text"></div></div>
+  <div class="control-group"><div class="label-row"><span class="lbl">Algorithm</span><span class="val" id="algo-count"></span></div><div class="btn-grid" id="algos"></div></div>
+  <div class="label-row"><span class="lbl">Parameters</span><button class="mini" id="reset-params">Reset</button></div>
+  <div class="params" id="params"></div>
+  <div id="warn" role="status"></div>
+  <div class="control-group"><div class="label-row"><label for="countInfo">Density</label><span class="val" id="val-count">40k</span></div><input type="range" id="countInfo" min="10000" max="200000" step="10000" value="40000"></div>
+  <div class="control-group"><div class="label-row"><label for="brightInfo">Exposure</label><span class="val" id="val-bright">0.8</span></div><input type="range" id="brightInfo" min="0.1" max="1" step="0.05" value="0.8"></div>
+  <div class="control-group"><div class="label-row"><label for="sizeInfo">Size</label><span class="val" id="val-size">0.15</span></div><input type="range" id="sizeInfo" min="0.01" max="0.5" step="0.01" value="0.15"></div>
+  <div class="control-group"><div class="label-row"><label for="speedInfo">Flow rate</label><span class="val" id="val-speed">0.2</span></div><input type="range" id="speedInfo" min="0" max="3" step="0.1" value="0.2"></div>
+  <div class="control-group"><div class="label-row"><label for="colorPicker">Tint</label></div><div id="color-wrap"><input type="color" id="colorPicker" value="#00ffff"></div></div>
+  <div class="row-btns"><button class="ghost" id="theme" style="grid-column:1/-1">White background · T</button><button class="ghost" id="spin" aria-pressed="true">Auto-rotate</button><button class="ghost" id="reset-btn">Reset view</button></div>
+</div>
+<video id="gesture-video" autoplay muted playsinline hidden aria-hidden="true"></video>
+<div id="nav-hint">DRAG TO ROTATE  /  SCROLL TO ZOOM  /  H HIDES PANEL</div>
 
-    <div id="ui-panel">
-        <h2>Configuration</h2>
-        <button id="webcam-btn">ENABLE GESTURES</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const A={
+lorenz:{name:"Lorenz",dt:.006,init:[.1,.1,.1],p:{σ:10,ρ:28,β:8/3},f:(p,x,y,z)=>[p.σ*(y-x),x*(p.ρ-z)-y,x*y-p.β*z],
+ eq:"dx/dt = σ (y − x)\ndy/dt = x (ρ − z) − y\ndz/dt = x y − β z"},
+aizawa:{name:"Aizawa",dt:.01,init:[.1,.1,.1],p:{a:.95,b:.7,c:.6,d:3.5,e:.25,f:.1},f:(p,x,y,z)=>[(z-p.b)*x-p.d*y,p.d*x+(z-p.b)*y,p.c+p.a*z-z**3/3-(x*x+y*y)*(1+p.e*z)+p.f*z*x**3],
+ eq:"dx/dt = (z − b) x − d y\ndy/dt = d x + (z − b) y\ndz/dt = c + a z − z³/3\n        − (x² + y²)(1 + e z) + f z x³"},
+dadras:{name:"Dadras",dt:.004,init:[.1,.1,.1],p:{p:3,q:2.7,r:1.7,s:2,t:9},f:(p,x,y,z)=>[y-p.p*x+p.q*y*z,p.r*y-x*z+z,p.s*x*y-p.t*z],
+ eq:"dx/dt = y − p x + q y z\ndy/dt = r y − x z + z\ndz/dt = s x y − t z"},
+halvorsen:{name:"Halvorsen",dt:.004,init:[-1.48,-1.51,2.04],p:{a:1.89},f:(p,x,y,z)=>[-p.a*x-4*y-4*z-y*y,-p.a*y-4*z-4*x-z*z,-p.a*z-4*x-4*y-x*x],
+ eq:"dx/dt = −a x − 4y − 4z − y²\ndy/dt = −a y − 4z − 4x − z²\ndz/dt = −a z − 4x − 4y − x²"},
+thomas:{name:"Thomas",dt:.05,init:[1.1,1.1,-.01],p:{b:.208186},f:(p,x,y,z)=>[Math.sin(y)-p.b*x,Math.sin(z)-p.b*y,Math.sin(x)-p.b*z],
+ eq:"dx/dt = sin y − b x\ndy/dt = sin z − b y\ndz/dt = sin x − b z"},
+chen:{name:"Chen",dt:.002,init:[-.1,.5,-.6],p:{a:35,b:3,c:28},f:(p,x,y,z)=>[p.a*(y-x),(p.c-p.a)*x-x*z+p.c*y,x*y-p.b*z],
+ eq:"dx/dt = a (y − x)\ndy/dt = (c − a) x − x z + c y\ndz/dt = x y − b z"},
+lu:{name:"Lü Chen",dt:.002,init:[.1,.3,-.6],p:{a:36,b:3,c:20,u:-15.15},f:(p,x,y,z)=>[p.a*(y-x),x-x*z+p.c*y+p.u,x*y-p.b*z],
+ eq:"dx/dt = a (y − x)\ndy/dt = x − x z + c y + u\ndz/dt = x y − b z"},
+rossler:{name:"Rössler",dt:.02,init:[.1,0,0],p:{a:.2,b:.2,c:5.7},f:(p,x,y,z)=>[-y-z,x+p.a*y,p.b+z*(x-p.c)],
+ eq:"dx/dt = −y − z\ndy/dt = x + a y\ndz/dt = b + z (x − c)"},
+sprott:{name:"Sprott",dt:.01,init:[.63,.47,-.54],p:{a:2.07,b:1.79},f:(p,x,y,z)=>[y+p.a*x*y+x*z,1-p.b*x*x+y*z,x-x*x-y*y],
+ eq:"dx/dt = y + a x y + x z\ndy/dt = 1 − b x² + y z\ndz/dt = x − x² − y²"},
+fourwing:{name:"Four-Wing",dt:.02,init:[1.3,-.18,.01],p:{a:.2,b:.01,c:-.4},f:(p,x,y,z)=>[p.a*x+y*z,p.b*x+p.c*y-x*z,-z-x*y],
+ eq:"dx/dt = a x + y z\ndy/dt = b x + c y − x z\ndz/dt = −z − x y"},
+rabinovich:{name:"Rabinovich–Fabrikant",dt:.005,init:[-1,0,.5],p:{α:.14,γ:.1},f:(p,x,y,z)=>[y*(z-1+x*x)+p.γ*x,x*(3*z+1-x*x)+p.γ*y,-2*z*(p.α+x*y)],
+ eq:"dx/dt = y (z − 1 + x²) + γ x\ndy/dt = x (3z + 1 − x²) + γ y\ndz/dt = −2z (α + x y)"},
+dequan:{name:"Dequan Li",dt:.0005,init:[.349,0,-.16],p:{a:40,c:1.833,d:.16,e:.65,k:55,f:20},f:(p,x,y,z)=>[p.a*(y-x)+p.d*x*z,p.k*x+p.f*y-x*z,p.c*z+x*y-p.e*x*x],
+ eq:"dx/dt = a (y − x) + d x z\ndy/dt = k x + f y − x z\ndz/dt = c z + x y − e x²"},
+arneodo:{name:"Arneodo",dt:.01,init:[.1,0,0],p:{a:-5.5,b:3.5,c:-1},f:(p,x,y,z)=>[y,z,-p.a*x-p.b*y-z+p.c*x**3],
+ eq:"dx/dt = y\ndy/dt = z\ndz/dt = −a x − b y − z + c x³"},
+nosehoover:{name:"Nosé–Hoover",dt:.01,init:[.1,0,0],p:{a:1.5},f:(p,x,y,z)=>[y,-x+y*z,p.a-y*y],
+ eq:"dx/dt = y\ndy/dt = −x + y z\ndz/dt = a − y²"},
+bouali:{name:"Bouali",dt:.005,init:[1,.1,.1],p:{a:.3,s:1},f:(p,x,y,z)=>[x*(4-y)+p.a*z,-y*(1-x*x),-x*(1.5-p.s*z)-.05*z],
+ eq:"dx/dt = x (4 − y) + a z\ndy/dt = −y (1 − x²)\ndz/dt = −x (1.5 − s z) − 0.05 z"},
+burkeshaw:{name:"Burke–Shaw",dt:.005,init:[.6,0,0],p:{s:10,v:4.272},f:(p,x,y,z)=>[-p.s*(x+y),-y-p.s*x*z,p.s*x*y+p.v],
+ eq:"dx/dt = −s (x + y)\ndy/dt = −y − s x z\ndz/dt = s x y + v"},
+genesio:{name:"Genesio–Tesi",dt:.01,init:[.1,.1,.1],p:{a:.44,b:1.1,c:1},f:(p,x,y,z)=>[y,z,-p.c*x-p.b*y-p.a*z+x*x],
+ eq:"dx/dt = y\ndy/dt = z\ndz/dt = −c x − b y − a z + x²"},
+newton:{name:"Newton–Leipnik",dt:.005,init:[.349,0,-.16],p:{a:.4,b:.175},f:(p,x,y,z)=>[-p.a*x+y+10*y*z,-x-.4*y+5*x*z,p.b*z-5*x*y],
+ eq:"dx/dt = −a x + y + 10 y z\ndy/dt = −x − 0.4 y + 5 x z\ndz/dt = b z − 5 x y"},
+rucklidge:{name:"Rucklidge",dt:.01,init:[1,0,4.5],p:{k:2,a:6.7},f:(p,x,y,z)=>[-p.k*x+p.a*y-y*z,x,-z+y*y],
+ eq:"dx/dt = −k x + a y − y z\ndy/dt = x\ndz/dt = −z + y²"},
+shimizu:{name:"Shimizu–Morioka",dt:.01,init:[.1,0,0],p:{a:.75,b:.45},f:(p,x,y,z)=>[y,x-p.a*y-x*z,-p.b*z+x*x],
+ eq:"dx/dt = y\ndy/dt = x − a y − x z\ndz/dt = −b z + x²"},
+lorenz84:{name:"Lorenz 84",dt:.01,init:[-.2,-2.82,2.71],p:{a:.95,b:7.91,f:4.83,g:4.66},f:(p,x,y,z)=>[-p.a*x-y*y-z*z+p.a*p.f,x*y-p.b*x*z-y+p.g,p.b*x*y+x*z-z],
+ eq:"dx/dt = −a x − y² − z² + a f\ndy/dt = x y − b x z − y + g\ndz/dt = b x y + x z − z"},
+};
+A.rabinovich.short="Rabinovich";A.genesio.short="Genesio";A.newton.short="Newton";A.shimizu.short="Shimizu";A.burkeshaw.short="Burke–Shaw";A.nosehoover.short="Nosé–Hoover";
+const $=id=>document.getElementById(id);
+const ORDER=Object.keys(A);
+const PATH_RESOLUTION=150000,TARGET_SIZE=40;
+let PARTICLE_COUNT=40000,current="lorenz",P={};
+const params={size:.15,flowSpeed:.2,opacity:.8};
+const baseColor=new THREE.Color(0x00ffff);
+let light=false;
 
-        <div class="formula-box" id="formula-box">
-            <div class="formula-title">Equations</div>
-            <div id="formula-text">
-                dx/dt = σ(y − x)
-                dy/dt = x(ρ − z) − y
-                dz/dt = xy − βz
-            </div>
-        </div>
+const renderer=new THREE.WebGLRenderer({canvas:$("gl"),antialias:false,powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0,.02);
+const camera=new THREE.PerspectiveCamera(75,1,.1,1000);camera.position.z=40;
+const group=new THREE.Group();scene.add(group);
+function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+addEventListener("resize",resize);resize();
 
-        <div class="control-group">
-            <div class="label-row"><label>Algorithm</label></div>
-            <div class="btn-grid">
-                <button class="shape-btn active" data-shape="lorenz">LORENZ</button>
-                <button class="shape-btn" data-shape="aizawa">AIZAWA</button>
-                <button class="shape-btn" data-shape="dadras">DADRAS</button>
-            </div>
-        </div>
+function sharpTexture(){const c=document.createElement("canvas");c.width=c.height=32;const x=c.getContext("2d");
+ x.beginPath();x.arc(16,16,6,0,Math.PI*2);x.fillStyle="#fff";x.fill();const g=x.createRadialGradient(16,16,6,16,16,16);
+ g.addColorStop(0,"rgba(255,255,255,0.6)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,32,32);return new THREE.CanvasTexture(c)}
+const TEX=sharpTexture();
 
-        <div class="control-group">
-            <div class="label-row"><label>Density</label> <span class="val" id="val-count">40k</span></div>
-            <input type="range" id="countInfo" min="10000" max="200000" step="10000" value="40000">
-        </div>
+// RK4 integration (steadier than Euler for the stiffer systems)
+function generatePath(key,p){const a=A[key],h=a.dt,f=a.f;let [x,y,z]=a.init;const raw=new Float32Array(PATH_RESOLUTION*3);
+ const step=()=>{const k1=f(p,x,y,z),k2=f(p,x+k1[0]*h/2,y+k1[1]*h/2,z+k1[2]*h/2),k3=f(p,x+k2[0]*h/2,y+k2[1]*h/2,z+k2[2]*h/2),k4=f(p,x+k3[0]*h,y+k3[1]*h,z+k3[2]*h);
+  x+=h*(k1[0]+2*k2[0]+2*k3[0]+k4[0])/6;y+=h*(k1[1]+2*k2[1]+2*k3[1]+k4[1])/6;z+=h*(k1[2]+2*k2[2]+2*k3[2]+k4[2])/6};
+ for(let i=0;i<2000;i++)step();
+ let mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];
+ for(let i=0;i<PATH_RESOLUTION;i++){step();if(!isFinite(x+y+z)||Math.abs(x)+Math.abs(y)+Math.abs(z)>1e6)return null;
+  raw[i*3]=x;raw[i*3+1]=y;raw[i*3+2]=z;if(x<mn[0])mn[0]=x;if(x>mx[0])mx[0]=x;if(y<mn[1])mn[1]=y;if(y>mx[1])mx[1]=y;if(z<mn[2])mn[2]=z;if(z>mx[2])mx[2]=z}
+ const c=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2],dim=Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]);
+ if(!(dim>1e-6))return null;const s=TARGET_SIZE/dim;
+ for(let i=0;i<raw.length;i+=3){raw[i]=(raw[i]-c[0])*s;raw[i+1]=(raw[i+1]-c[1])*s;raw[i+2]=(raw[i+2]-c[2])*s}return raw}
 
-        <div class="control-group">
-            <div class="label-row"><label>Exposure</label> <span class="val" id="val-bright">0.8</span></div>
-            <input type="range" id="brightInfo" min="0.1" max="1.0" step="0.05" value="0.8">
-        </div>
+let ps,path,indices,vel;
+function initParticles(){if(ps){group.remove(ps);ps.geometry.dispose();ps.material.dispose()}
+ indices=new Float32Array(PARTICLE_COUNT);vel=new Float32Array(PARTICLE_COUNT*3);
+ const pos=new Float32Array(PARTICLE_COUNT*3),col=new Float32Array(PARTICLE_COUNT*3);
+ for(let i=0;i<PARTICLE_COUNT;i++){const j=Math.floor(Math.random()*PATH_RESOLUTION);indices[i]=j;pos[i*3]=path[j*3];pos[i*3+1]=path[j*3+1];pos[i*3+2]=path[j*3+2]}
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(pos,3));g.setAttribute("color",new THREE.BufferAttribute(col,3));
+ ps=new THREE.Points(g,new THREE.PointsMaterial({size:params.size,vertexColors:true,map:TEX,blending:light?THREE.NormalBlending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:params.opacity}));
+ group.add(ps);updateColor()}
+function updateColor(){const hsl={};baseColor.getHSL(hsl);const a=ps.geometry.attributes.color.array,c=new THREE.Color();
+ for(let i=0;i<PARTICLE_COUNT;i++){if(light)c.setHSL((hsl.h+i/PARTICLE_COUNT*.1)%1,hsl.s*.5,.02+Math.random()*.16);else c.setHSL((hsl.h+i/PARTICLE_COUNT*.1)%1,hsl.s,.6+Math.random()*.4);a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b}
+ ps.geometry.attributes.color.needsUpdate=true}
 
-        <div class="control-group">
-            <div class="label-row"><label>Size</label> <span class="val" id="val-size">0.15</span></div>
-            <input type="range" id="sizeInfo" min="0.01" max="0.5" step="0.01" value="0.15">
-        </div>
+// regenerate the path; particles spring from the old shape into the new one
+function rebuild(){const np=generatePath(current,P);
+ if(!np){$("warn").textContent="Unstable at these values: the path escapes to infinity. Showing the last stable shape.";return false}
+ $("warn").textContent="";path=np;return true}
 
-        <div class="control-group">
-            <div class="label-row"><label>Flow Rate</label> <span class="val" id="val-speed">0.2</span></div>
-            <input type="range" id="speedInfo" min="0.0" max="3.0" step="0.1" value="0.2">
-        </div>
+// ---------- UI ----------
+const fmt=v=>Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(1):Math.abs(v)>=1?v.toFixed(2):v.toFixed(3);
+function buildParams(){const box=$("params");box.innerHTML="";
+ for(const [k,v0] of Object.entries(A[current].p)){const span=Math.max(Math.abs(v0)*.5,.05),min=v0-span,max=v0+span,step=Math.max(span/200,1e-4);
+  const id="pp_"+k,g=document.createElement("div");g.className="control-group";
+  g.innerHTML=`<div class="label-row"><label for="${id}">${k}</label><span class="val">${fmt(P[k])}</span></div><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${P[k]}">`;
+  const inp=g.querySelector("input"),out=g.querySelector(".val");let raf=0;
+  inp.addEventListener("input",()=>{P[k]=+inp.value;out.textContent=fmt(P[k]);if(!raf)raf=requestAnimationFrame(()=>{raf=0;rebuild()})});
+  box.appendChild(g)}}
+function select(key){current=key;P={...A[key].p};
+ document.querySelectorAll(".shape-btn").forEach(b=>(b.classList.toggle("active",b.dataset.k===key),b.setAttribute("aria-pressed",b.dataset.k===key)));
+ $("algo-name").textContent=A[key].name;$("formula-text").textContent=A[key].eq;buildParams();rebuild();
+ try{localStorage.setItem("attractor",key)}catch(e){}}
+const grid=$("algos");
+for(const k of ORDER){const b=document.createElement("button");b.className="shape-btn";b.dataset.k=k;b.textContent=A[k].short||A[k].name;b.title=A[k].name;
+ b.onclick=()=>select(k);grid.appendChild(b)}
+$("algo-count").textContent=ORDER.length;
+$("reset-params").onclick=()=>select(current);
+$("countInfo").addEventListener("input",e=>{$("val-count").textContent=e.target.value/1000+"k"});
+$("countInfo").addEventListener("change",e=>{PARTICLE_COUNT=+e.target.value;initParticles()});
+const bind=(id,k,out,apply)=>$(id).addEventListener("input",e=>{params[k]=+e.target.value;$(out).textContent=params[k];apply&&apply()});
+bind("sizeInfo","size","val-size",()=>ps.material.size=params.size);
+bind("brightInfo","opacity","val-bright",()=>ps.material.opacity=params.opacity);
+bind("speedInfo","flowSpeed","val-speed");
+$("colorPicker").addEventListener("input",e=>{baseColor.set(e.target.value);document.documentElement.style.setProperty("--tint",e.target.value);updateColor()});
+let spin=!matchMedia("(prefers-reduced-motion: reduce)").matches;$("spin").setAttribute("aria-pressed",spin);
+$("spin").onclick=()=>{spin=!spin;$("spin").setAttribute("aria-pressed",spin)};
+$("reset-btn").onclick=()=>{group.rotation.set(0,0,0);camera.position.set(0,0,40);camera.lookAt(0,0,0)};
+function applyTheme(){document.body.classList.toggle("light",light);renderer.setClearColor(light?0xffffff:0x000000,1);scene.fog.color.set(light?0xffffff:0x000000);
+ ps.material.blending=light?THREE.NormalBlending:THREE.AdditiveBlending;ps.material.needsUpdate=true;updateColor();
+ $("theme").textContent=light?"Black background · T":"White background · T";try{localStorage.setItem("attractorTheme",light?"light":"dark")}catch(e){}}
+$("theme").onclick=()=>{light=!light;applyTheme()};
+const setPanel=show=>{$("ui-panel").hidden=!show;$("show").hidden=show;$("show").setAttribute("aria-expanded",show)};
+$("hide").onclick=()=>setPanel(false);$("show").onclick=()=>setPanel(true);
+addEventListener("keydown",e=>{if(e.key==="h"||e.key==="H"){if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;setPanel($("ui-panel").hidden)}
+ if((e.key==="t"||e.key==="T")&&!(e.target.tagName==="INPUT"&&e.target.type!=="range")){light=!light;applyTheme()}});
 
+// navigation
+let drag=false,px=0,py=0;const cv=$("gl");
+cv.addEventListener("pointerdown",e=>{drag=true;px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing"});
+const endDrag=()=>{drag=false;cv.style.cursor="grab"};
+cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",endDrag);cv.addEventListener("lostpointercapture",endDrag);
+cv.addEventListener("pointermove",e=>{if(!drag)return;group.rotation.y+=(e.clientX-px)*.005;group.rotation.x+=(e.clientY-py)*.005;px=e.clientX;py=e.clientY});
+cv.addEventListener("wheel",e=>{e.preventDefault();camera.position.z=Math.max(10,Math.min(200,camera.position.z+e.deltaY*.05))},{passive:false});
 
-        <div class="control-group">
-            <div class="label-row"><label>Tint</label></div>
-            <div id="color-wrap">
-                <input type="color" id="colorPicker" value="#00ffff">
-            </div>
-        </div>
+// MediaPipe is loaded only after an explicit request to enable hand controls.
+const HANDS_BASE='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/';
+const gestureButton=$("gesture-btn"),gestureVideo=$("gesture-video"),gesturePreview=$("gesture-preview");
+const gestureCanvas=$("gesture-canvas"),gestureContext=gestureCanvas.getContext("2d");
+let gestureActive=false,gestureBusy=false,gestureSession=0,gestureFrame=0;
+let gestureStream=null,handDetector=null,handsScriptPromise=null;
+const gestureStatus=text=>{if($("gesture-status").textContent!==text)$("gesture-status").textContent=text};
+function loadHands(){
+ if(window.Hands)return Promise.resolve();
+ if(handsScriptPromise)return handsScriptPromise;
+ handsScriptPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");script.src=HANDS_BASE+'hands.js';script.async=true;script.crossOrigin='anonymous';
+  script.onload=()=>window.Hands?resolve():reject(new Error('Hand controls did not load.'));
+  script.onerror=()=>{script.remove();handsScriptPromise=null;reject(new Error('Hand controls could not load. Check your connection and try again.'))};
+  document.head.appendChild(script);
+ });
+ return handsScriptPromise;
+}
+function closeHands(detector){try{const closing=detector?.close();if(closing?.catch)closing.catch(()=>{})}catch(e){}}
+function stopGestures(message='Camera off. You can still drag to rotate.'){
+ gestureSession++;gestureActive=false;gestureBusy=false;cancelAnimationFrame(gestureFrame);gestureFrame=0;
+ if(gestureStream)gestureStream.getTracks().forEach(track=>track.stop());gestureStream=null;
+ closeHands(handDetector);handDetector=null;gestureVideo.pause();gestureVideo.srcObject=null;gesturePreview.hidden=true;
+ gestureButton.disabled=false;gestureButton.removeAttribute('aria-busy');gestureButton.setAttribute('aria-pressed','false');
+ gestureButton.textContent='Enable hand gestures';gestureStatus(message);
+}
+async function startGestures(){
+ if(gestureBusy||gestureActive)return;
+ if(!navigator.mediaDevices?.getUserMedia){gestureStatus('Camera controls need HTTPS and a supported browser. You can still drag to rotate.');return}
+ const session=++gestureSession;gestureBusy=true;gestureButton.disabled=true;gestureButton.setAttribute('aria-busy','true');
+ gestureButton.textContent='Loading hand controls…';gestureStatus('Loading hand tracking. Your camera will ask for permission.');
+ let detector=null,stream=null;
+ const abandoned=()=>session!==gestureSession;
+ const release=()=>{if(stream)stream.getTracks().forEach(track=>track.stop());closeHands(detector)};
+ try{
+  await loadHands();if(abandoned())return;
+  detector=new window.Hands({locateFile:file=>HANDS_BASE+file});
+  detector.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.6});
+  detector.onResults(result=>{
+   if(abandoned()||!gestureActive)return;
+   gestureContext.clearRect(0,0,gestureCanvas.width,gestureCanvas.height);
+   if(result.image)gestureContext.drawImage(result.image,0,0,gestureCanvas.width,gestureCanvas.height);
+   const landmarks=result.multiHandLandmarks?.[0];
+   if(landmarks){
+    gestureContext.fillStyle='#00ffff';
+    for(const point of landmarks){gestureContext.beginPath();gestureContext.arc(point.x*gestureCanvas.width,point.y*gestureCanvas.height,3,0,Math.PI*2);gestureContext.fill()}
+    if(!drag){const x=(1-landmarks[9].x)*2-1,y=1-landmarks[9].y*2;group.rotation.y+=(x*3-group.rotation.y)*.2;group.rotation.x+=(y*3-group.rotation.x)*.2}
+    gestureStatus('Hand found. Move your hand to rotate the attractor.');
+   }else gestureStatus('Show one hand to the camera. You can still drag to rotate.');
+  });
+  await detector.initialize();if(abandoned()){release();return}
+  gestureButton.textContent='Starting camera…';
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:320},height:{ideal:240}},audio:false});
+  if(abandoned()){release();return}
+  gestureVideo.srcObject=stream;await gestureVideo.play();if(abandoned()){release();return}
+  gestureStream=stream;handDetector=detector;gestureActive=true;gestureBusy=false;gesturePreview.hidden=false;
+  gestureButton.disabled=false;gestureButton.removeAttribute('aria-busy');gestureButton.setAttribute('aria-pressed','true');gestureButton.textContent='Stop hand gestures';
+  gestureStatus('Show one hand to the camera. Stop hand gestures turns the camera off.');
+  const frame=async()=>{
+   if(abandoned()||!gestureActive)return;
+   try{await detector.send({image:gestureVideo})}catch(e){if(!abandoned())stopGestures('Hand tracking stopped. Try enabling it again, or drag to rotate.');return}
+   if(!abandoned()&&gestureActive)gestureFrame=requestAnimationFrame(frame);
+  };
+  gestureFrame=requestAnimationFrame(frame);
+ }catch(error){
+  release();if(abandoned())return;
+  const message=error.name==='NotAllowedError'?'Camera access was denied. Allow it to use gestures, or keep dragging to rotate.':error.name==='NotFoundError'?'No camera was found. You can still drag to rotate.':error.name==='NotReadableError'?'The camera is busy. Close other camera apps and try again.':error.message||'Hand controls could not start. You can still drag to rotate.';
+  stopGestures(message);
+ }
+}
+gestureButton.onclick=()=>gestureActive?stopGestures():startGestures();
+addEventListener('pagehide',()=>stopGestures());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(gestureActive||gestureBusy))stopGestures('Camera paused while the page is hidden. Enable hand gestures to resume.')});
 
-        <button id="reset-btn">RESET VIEW</button>
-    </div>
+// start
+let start="lorenz";try{const s=localStorage.getItem("attractor");if(s&&A[s])start=s}catch(e){}
+select(start);try{light=localStorage.getItem("attractorTheme")==="light"}catch(e){}initParticles();applyTheme();
+(function animate(){requestAnimationFrame(animate);if(spin&&!drag&&!gestureActive)group.rotation.y+=.001;
+ const pos=ps.geometry.attributes.position.array,spring=.02,friction=.92;
+ for(let i=0;i<PARTICLE_COUNT;i++){const i3=i*3;indices[i]+=params.flowSpeed;if(indices[i]>=PATH_RESOLUTION-1)indices[i]=0;const j=Math.floor(indices[i])*3;
+  vel[i3]=(vel[i3]+(path[j]-pos[i3])*spring)*friction;vel[i3+1]=(vel[i3+1]+(path[j+1]-pos[i3+1])*spring)*friction;vel[i3+2]=(vel[i3+2]+(path[j+2]-pos[i3+2])*spring)*friction;
+  pos[i3]+=vel[i3];pos[i3+1]+=vel[i3+1];pos[i3+2]+=vel[i3+2]}
+ ps.geometry.attributes.position.needsUpdate=true;renderer.render(scene,camera)})();
+</script>
 
-    <div id="nav-hint">DRAG TO ROTATE  /  SCROLL TO ZOOM</div>
-
-    <div id="webcam-container">
-        <canvas id="webcam-canvas" width="320" height="240"></canvas>
-    </div>
-    <video class="input_video" style="display:none"></video>
-
-    <script>
-        // --- CONFIG ---
-        const FORMULAS = {
-            lorenz: 
-`dx/dt = σ (y − x)
-dy/dt = x (ρ − z) − y
-dz/dt = x y − β z`,
-
-            aizawa:
-`dx/dt = (z − b) x − d y
-dy/dt = d x + (z − b) y
-dz/dt = c + a z − z³/3 − (x² + y²)(1 + e z) + f z x³`,
-
-            dadras:
-`dx/dt = y − p x + q y z
-dy/dt = r y − x z + z
-dz/dt = s x y − t z`
-        };
-
-        let PARTICLE_COUNT = 40000;
-        const PATH_RESOLUTION = 150000;
-        const TARGET_SIZE = 40; 
-
-        const params = { 
-            size: 0.25, 
-            flowSpeed: 0.2, 
-            opacity: 0.8 
-        };
-        const baseColor = new THREE.Color(0x00ffff);
-        let currentShapeName = 'lorenz';
-
-        // --- SCENE ---
-        const scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0x000000, 0.02);
-
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.z = 40;
-
-        const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(window.devicePixelRatio);
-        document.body.appendChild(renderer.domElement);
-
-        // --- NAVIGATION GROUP ---
-        const sceneGroup = new THREE.Group();
-        scene.add(sceneGroup);
-        let isDragging = false;
-        let previousMousePosition = { x: 0, y: 0 };
-
-        // --- TEXTURE ---
-        function createSharpTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 32; canvas.height = 32;
-            const ctx = canvas.getContext('2d');
-            ctx.beginPath();
-            ctx.arc(16, 16, 6, 0, Math.PI*2);
-            ctx.fillStyle = "rgba(255, 255, 255, 1)";
-            ctx.fill();
-            const g = ctx.createRadialGradient(16, 16, 6, 16, 16, 16);
-            g.addColorStop(0, 'rgba(255,255,255,0.6)');
-            g.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = g;
-            ctx.fillRect(0,0,32,32);
-            return new THREE.CanvasTexture(canvas);
-        }
-
-        // --- MATH ---
-        function getDelta(type, x, y, z) {
-            let dx=0, dy=0, dz=0, dt=0.01;
-            if(type==='lorenz'){ const s=10, r=28, b=8/3; dx=s*(y-x); dy=x*(r-z)-y; dz=x*y-b*z; dt=0.006; }
-            else if(type==='aizawa'){ const a=0.95,b=0.7,c=0.6,d=3.5,e=0.25,f=0.1; dx=(z-b)*x-d*y; dy=d*x+(z-b)*y; dz=c+a*z-(z**3/3)-(x**2+y**2)*(1+e*z)+f*z*x**3; dt=0.01; }
-            else if(type==='dadras'){ const p=3,q=2.7,r=1.7,s=2,t=9; dx=y-p*x+q*y*z; dy=r*y-x*z+z; dz=s*x*y-t*z; dt=0.004; }
-            return {dx, dy, dz, dt};
-        }
-
-        function generateAttractorPath(type) {
-            const rawPoints = []; 
-            let x=0.1, y=0.1, z=0.1;
-            for(let i=0; i<500; i++) { const d = getDelta(type, x, y, z); x+=d.dx*d.dt; y+=d.dy*d.dt; z+=d.dz*d.dt; }
-            for(let i=0; i<PATH_RESOLUTION; i++) { const d = getDelta(type, x, y, z); x+=d.dx*d.dt; y+=d.dy*d.dt; z+=d.dz*d.dt; rawPoints.push(x, y, z); }
-            let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity, minZ=Infinity, maxZ=-Infinity;
-            for(let i=0; i<rawPoints.length; i+=3) {
-                const rx=rawPoints[i], ry=rawPoints[i+1], rz=rawPoints[i+2];
-                if(rx<minX)minX=rx; if(rx>maxX)maxX=rx;
-                if(ry<minY)minY=ry; if(ry>maxY)maxY=ry;
-                if(rz<minZ)minZ=rz; if(rz>maxZ)maxZ=rz;
-            }
-            const cx=(minX+maxX)/2, cy=(minY+maxY)/2, cz=(minZ+maxZ)/2;
-            const maxDim = Math.max(maxX-minX, maxY-minY, maxZ-minZ);
-            const scale = (TARGET_SIZE / maxDim);
-            const finalPath = new Float32Array(PATH_RESOLUTION * 3);
-            for(let i=0; i<PATH_RESOLUTION; i++) {
-                finalPath[i*3]=(rawPoints[i*3]-cx)*scale;
-                finalPath[i*3+1]=(rawPoints[i*3+1]-cy)*scale;
-                finalPath[i*3+2]=(rawPoints[i*3+2]-cz)*scale;
-            }
-            return finalPath;
-        }
-
-        // --- SYSTEM ---
-        let particleSystem;
-        let currentPathData;
-        let particleIndices; 
-        let velocities; 
-
-        function initParticles() {
-            if(particleSystem) {
-                sceneGroup.remove(particleSystem);
-                particleSystem.geometry.dispose();
-                particleSystem.material.dispose();
-            }
-
-            particleIndices = new Float32Array(PARTICLE_COUNT);
-            velocities = new Float32Array(PARTICLE_COUNT * 3);
-            currentPathData = generateAttractorPath(currentShapeName);
-            
-            const positions = [];
-            const colors = [];
-
-            for(let i=0; i<PARTICLE_COUNT; i++){
-                const idx = Math.floor(Math.random() * PATH_RESOLUTION);
-                particleIndices[i] = idx;
-                positions.push(currentPathData[idx*3], currentPathData[idx*3+1], currentPathData[idx*3+2]);
-                colors.push(0,1,1);
-                velocities[i*3]=0; velocities[i*3+1]=0; velocities[i*3+2]=0;
-            }
-
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-
-            const material = new THREE.PointsMaterial({
-                size: params.size,
-                vertexColors: true,
-                map: createSharpTexture(),
-                blending: THREE.AdditiveBlending,
-                depthWrite: false,
-                transparent: true,
-                opacity: params.opacity
-            });
-
-            particleSystem = new THREE.Points(geometry, material);
-            sceneGroup.add(particleSystem);
-            updateColor(baseColor.getHexString());
-        }
-
-        function changeShape(type) {
-            currentShapeName = type;
-            currentPathData = generateAttractorPath(type);
-            document.getElementById('formula-text').innerText = FORMULAS[type];
-
-            // Default size adjustment per attractor
-            if (type === 'dadras') {
-                params.size = 0.08;
-                camera.position.z = 28;   // closer default view for Dadras
-            } else {
-                params.size = 0.15;
-                camera.position.z = 40;   // standard view for others
-            }
-
-            // Keep camera centered
-            camera.lookAt(0, 0, 0);
-
-            // Update slider + material to reflect size change
-            document.getElementById('sizeInfo').value = params.size;
-            document.getElementById('val-size').innerText = params.size.toFixed(2);
-
-            if (particleSystem) {
-                particleSystem.material.size = params.size;
-            }
-        }
-
-        function updateColor(hex) {
-            baseColor.set(hex);
-            const colors = particleSystem.geometry.attributes.color.array;
-            const hsl = {}; baseColor.getHSL(hsl);
-            for(let i=0; i<PARTICLE_COUNT; i++){
-                const h = (hsl.h + (i/PARTICLE_COUNT)*0.1) % 1;
-                const c = new THREE.Color().setHSL(h, hsl.s, 0.6 + Math.random()*0.4);
-                colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
-            }
-            particleSystem.geometry.attributes.color.needsUpdate = true;
-        }
-
-        // --- LISTENERS ---
-        document.querySelectorAll('.shape-btn').forEach(btn => btn.addEventListener('click', e => {
-            document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
-            e.target.classList.add('active');
-            changeShape(e.target.dataset.shape);
-        }));
-
-        document.getElementById('reset-btn').addEventListener('click', () => {
-            sceneGroup.rotation.set(0,0,0);
-            camera.position.set(0,0,40);
-            camera.lookAt(0,0,0);
-        });
-
-        document.getElementById('countInfo').addEventListener('change', e => {
-            PARTICLE_COUNT = parseInt(e.target.value);
-            document.getElementById('val-count').innerText = (PARTICLE_COUNT/1000) + 'k';
-            initParticles(); 
-        });
-
-        const bindSlider = (id, param, dispId) => {
-            document.getElementById(id).addEventListener('input', e => {
-                params[param] = parseFloat(e.target.value);
-                if(dispId) document.getElementById(dispId).innerText = params[param];
-                if(particleSystem && param==='size') particleSystem.material.size = params[param];
-                if(particleSystem && param==='opacity') particleSystem.material.opacity = params[param];
-            });
-        };
-        bindSlider('sizeInfo', 'size', 'val-size');
-        bindSlider('brightInfo', 'opacity', 'val-bright');
-        bindSlider('speedInfo', 'flowSpeed', 'val-speed');
-
-        document.getElementById('colorPicker').addEventListener('input', e => updateColor(e.target.value));
-
-        // Nav
-        document.addEventListener('mousedown', (e) => { if(!e.target.closest('#ui-panel')) { isDragging = true; previousMousePosition={x:e.clientX, y:e.clientY}; } });
-        document.addEventListener('mouseup', () => isDragging=false );
-        document.addEventListener('mousemove', (e) => {
-            if(isDragging && !isWebcamActive) {
-                const dx = e.clientX - previousMousePosition.x;
-                const dy = e.clientY - previousMousePosition.y;
-                sceneGroup.rotation.y += dx * 0.005;
-                sceneGroup.rotation.x += dy * 0.005;
-                previousMousePosition = { x:e.clientX, y:e.clientY };
-            }
-        });
-        document.addEventListener('wheel', (e) => {
-            camera.position.z += e.deltaY * 0.05;
-            camera.position.z = Math.max(10, Math.min(camera.position.z, 200));
-        });
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth/window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        // Webcam
-        let isWebcamActive = false;
-        const webcamBtn = document.getElementById('webcam-btn');
-        let cameraUtils, hands;
-        const videoElem = document.querySelector('.input_video');
-        const canvasCtx = document.getElementById('webcam-canvas').getContext('2d');
-
-        webcamBtn.addEventListener('click', () => {
-            if(!isWebcamActive){
-                isWebcamActive = true;
-                webcamBtn.innerText = "INITIALIZING...";
-                webcamBtn.classList.add('active');
-                document.getElementById('webcam-container').style.display='block';
-                hands = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
-                hands.setOptions({maxNumHands:1, minDetectionConfidence:0.5});
-                hands.onResults(res => {
-                    canvasCtx.clearRect(0,0,320,240);
-                    canvasCtx.drawImage(res.image,0,0,320,240);
-                    if(res.multiHandLandmarks.length>0){
-                        const lm = res.multiHandLandmarks[0];
-                        const x = (1-lm[9].x) * 2 - 1; 
-                        const y = -(lm[9].y * 2) + 1;
-                        sceneGroup.rotation.y = x * 3; 
-                        sceneGroup.rotation.x = y * 3;
-                    }
-                });
-                cameraUtils = new Camera(videoElem, {onFrame: async ()=>{await hands.send({image:videoElem})}, width:320, height:240});
-                cameraUtils.start().then(()=>{ webcamBtn.innerText="STOP GESTURES";});
-            } else { location.reload(); }
-        });
-
-        // --- ANIMATION ---
-        initParticles();
-        function animate() {
-            requestAnimationFrame(animate);
-            if(!isDragging && !isWebcamActive) sceneGroup.rotation.y += 0.001; 
-
-            const pos = particleSystem.geometry.attributes.position.array;
-            const spring = 0.02; 
-            const friction = 0.92;
-
-            for(let i=0; i<PARTICLE_COUNT; i++){
-                const i3 = i*3;
-                particleIndices[i] += params.flowSpeed;
-                if(particleIndices[i] >= PATH_RESOLUTION - 1) particleIndices[i] = 0;
-                const idx = Math.floor(particleIndices[i]);
-                const tx=currentPathData[idx*3], ty=currentPathData[idx*3+1], tz=currentPathData[idx*3+2];
-                let px=pos[i3], py=pos[i3+1], pz=pos[i3+2];
-                let vx=velocities[i3], vy=velocities[i3+1], vz=velocities[i3+2];
-
-                vx+=(tx-px)*spring; vy+=(ty-py)*spring; vz+=(tz-pz)*spring;
-                vx*=friction; vy*=friction; vz*=friction;
-                px+=vx; py+=vy; pz+=vz;
-
-                pos[i3]=px; pos[i3+1]=py; pos[i3+2]=pz;
-                velocities[i3]=vx; velocities[i3+1]=vy; velocities[i3+2]=vz;
-            }
-            particleSystem.geometry.attributes.position.needsUpdate = true;
-            renderer.render(scene, camera);
-        }
-        animate();
-    </script>
 </body>
 </html>

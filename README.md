@@ -1,5 +1,42 @@
 # Strange Attractors
 
-An interactive browser-based visualization of the Lorenz, Aizawa, and Dadras strange attractors.
+An interactive Three.js / WebGL particle study of 21 chaotic systems, updated from the Attractor Marks prototype.
 
-The experience uses Three.js for real-time particle rendering and MediaPipe Hands for optional gesture control.
+## Explore
+
+- Choose an attractor and inspect its differential equations.
+- Adjust equation parameters; unstable values keep the last stable shape visible and show a warning.
+- Change density (10,000–200,000 particles), exposure, particle size, flow rate and tint.
+- Drag to rotate, scroll to zoom, and use **Reset view** to recenter.
+- Toggle dark/light backgrounds with **T**, and hide/show the panel with **H**.
+- Auto-rotation starts disabled when the system requests reduced motion.
+- Touch devices support dragging, with the configuration panel positioned below the visualization.
+- Enable optional MediaPipe hand gestures to rotate with one hand. A mirrored camera preview shows tracking; drag and scroll remain available.
+
+The 21 systems are Lorenz, Aizawa, Dadras, Halvorsen, Thomas, Chen, Lü Chen, Rössler, Sprott, Four-Wing, Rabinovich–Fabrikant, Dequan Li, Arneodo, Nosé–Hoover, Bouali, Burke–Shaw, Genesio–Tesi, Newton–Leipnik, Rucklidge, Shimizu–Morioka and Lorenz 84.
+
+## Hand controls
+
+Click **Enable hand gestures** and allow camera access. Move one hand in front of the camera to rotate the attractor. **Stop hand gestures** releases the camera without resetting the visualization. The camera also stops when the page is hidden or left. If access is denied or tracking cannot load, the visualization remains usable with drag/scroll controls.
+
+The camera is never requested on page load. Video is processed locally in the browser; the application does not upload or save frames. MediaPipe JavaScript and model files are downloaded only after enabling gestures, from the pinned `@mediapipe/hands@0.4.1675469240` package on jsDelivr. Camera access requires HTTPS or localhost.
+
+## Implementation
+
+A fourth-order Runge–Kutta integrator generates 150,000 path samples per system. Particle positions spring toward that path, allowing transitions between systems. A responsive glass panel contains the controls. The page loads Three.js r128 from cdnjs; no build step is required.
+
+## Run locally
+
+Serve this directory with a static web server, for example:
+
+```sh
+python3 -m http.server 8000
+```
+
+Open `http://localhost:8000`.
+
+## GitHub Pages
+
+The entry point is `index.html`. Keep `.nojekyll` and the repository's existing Pages publication settings.
+
+Live site: https://yihui-xiong.github.io/strange-attractors/
